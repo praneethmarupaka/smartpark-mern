@@ -18,9 +18,16 @@ const userSchema = new mongoose.Schema(
       trim: true,
       match: [/\S+@\S+\.\S+/, 'Please provide a valid email address']
     },
+    clerkUserId: {
+      type: String,
+      trim: true,
+      sparse: true,
+      unique: true
+    },
     passwordHash: {
       type: String,
-      required: [true, 'Password is required']
+      required: false,
+      default: null
     },
     role: {
       type: String,
@@ -57,6 +64,7 @@ const userSchema = new mongoose.Schema(
 
 // Method to verify password
 userSchema.methods.comparePassword = async function (plainPassword) {
+  if (!this.passwordHash) return false;
   return bcrypt.compare(plainPassword, this.passwordHash);
 };
 

@@ -19,6 +19,25 @@ import {
 import { getParkings } from '../controllers/parking.controller.js';
 import { authenticate } from '../middleware/auth.middleware.js';
 import { requireRole } from '../middleware/role.middleware.js';
+import { apiLimiter } from '../middleware/rateLimiter.middleware.js';
+import { validate } from '../middleware/validate.middleware.js';
+import {
+  listConversations,
+  createConversation,
+  getConversation,
+  renameConversation,
+  deleteConversation,
+  askQuestion
+} from '../controllers/adminAssistant.controller.js';
+import {
+  conversationIdValidator,
+  createConversationValidator,
+  renameConversationValidator,
+  questionValidator,
+  listConversationValidator
+} from '../validators/adminAssistant.validator.js';
+import { getMonitoring, getMonitoringSummaryController, getMonitoringSnapshots, patchAlertStatus } from '../controllers/monitoring.controller.js';
+import { alertStatusValidator, monitoringQueryValidator } from '../validators/monitoring.validator.js';
 
 const router = Router();
 
@@ -43,5 +62,16 @@ router.get('/audit-logs', getAuditLogs);
 
 router.get('/users', getUsers);
 router.patch('/users/:id/status', toggleUserStatus);
+
+router.get('/assistant/conversations', apiLimiter, listConversationValidator, validate, listConversations);
+router.post('/assistant/conversations', apiLimiter, createConversationValidator, validate, createConversation);
+router.get('/assistant/conversations/:id', apiLimiter, conversationIdValidator, validate, getConversation);
+router.patch('/assistant/conversations/:id', apiLimiter, renameConversationValidator, validate, renameConversation);
+router.delete('/assistant/conversations/:id', apiLimiter, conversationIdValidator, validate, deleteConversation);
+router.post('/assistant/conversations/:id/messages', apiLimiter, questionValidator, validate, askQuestion);
+router.get('/monitoring', apiLimiter, getMonitoring);
+router.get('/monitoring/summary', apiLimiter, getMonitoringSummaryController);
+router.get('/monitoring/snapshots', apiLimiter, monitoringQueryValidator, validate, getMonitoringSnapshots);
+router.patch('/monitoring/alerts/:id', apiLimiter, alertStatusValidator, validate, patchAlertStatus);
 
 export default router;

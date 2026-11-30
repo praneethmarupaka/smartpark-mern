@@ -12,6 +12,8 @@ import adminRoutes from './routes/admin.routes.js';
 import favoriteRoutes from './routes/favorite.routes.js';
 
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
+import { metricsMiddleware } from './middleware/metrics.middleware.js';
+import mongoose from 'mongoose';
 
 const app = express();
 
@@ -29,6 +31,7 @@ app.use(
 // Request parsing
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(metricsMiddleware);
 
 // Logging
 if (env.NODE_ENV !== 'test') {
@@ -37,8 +40,10 @@ if (env.NODE_ENV !== 'test') {
 
 // Health Check Endpoint
 app.get('/api/health', (req, res) => {
+  const databaseStatus = mongoose.connection.readyState === 1 ? 'UP' : 'DOWN';
   res.status(200).json({
-    status: 'healthy',
+    status: databaseStatus === 'UP' ? 'healthy' : 'degraded',
+    dependencies: { database: databaseStatus },
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     version: '1.0.0',

@@ -42,6 +42,35 @@ Commuter / Owner / Admin Browser
   └────────────────────────────────────────┘
 ```
 
+### 2.4 Context-Aware Technical Admin Assistant
+
+Administrators have an owner-scoped assistant history at `/api/admin/assistant/conversations`.
+Conversations are stored in MongoDB with a text index, paginated listing, rename/delete
+operations, a TTL retention index, and bounded recent-message context. Older messages are
+compacted into a short summary. New questions can retrieve matching prior conversations and
+recent `AuditLog` records; retrieved content is treated as untrusted data and cannot change
+authorization or system instructions. No passwords, tokens, API keys, or secret environment
+values are stored. Gemini is the default backend provider and is configured through the
+deployment environment variables documented in `docs/deployment.md`.
+
+### 2.5 Deterministic infrastructure monitoring
+
+The backend records aggregate request counts, status/error counts, latency percentiles,
+process memory, process CPU deltas, and MongoDB ping status. A lease-protected worker
+persists short-lived snapshots and evaluates configurable latency, HTTP 5xx, and database
+connectivity rules into `SystemAlert` records. The administrator System Intelligence page
+shows actual freshness, coverage, alerts, recommendations, provider configuration, and an
+evidence-based capacity conclusion. It reports insufficient data rather than estimating
+safe capacity from assumptions. Hosting metrics, deployment history, slow-query telemetry,
+and external logs require separately configured integrations.
+
+Request metrics are finalized exactly once on response completion or client disconnect.
+Each window calculates request count, error count, timeout count, and p50/p95/p99 from
+the same request records, preventing percentile/count drift. Monitoring routes are excluded
+from application telemetry. The assistant receives the same current summary and active
+alerts as the dashboard, with explicit guidance not to confuse SmartPark HTTP rate limits
+with Gemini provider quota or rate-limit failures.
+
 ---
 
 ## 2. Core Modules

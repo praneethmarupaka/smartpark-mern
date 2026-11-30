@@ -39,6 +39,8 @@ import { CoverageDashboardPage } from '../pages/admin/CoverageDashboardPage.jsx'
 import { UserReportsPage } from '../pages/admin/UserReportsPage.jsx';
 import { UserManagementPage } from '../pages/admin/UserManagementPage.jsx';
 import { AuditLogsPage } from '../pages/admin/AuditLogsPage.jsx';
+import { AdminAssistantPage } from '../pages/admin/AdminAssistantPage.jsx';
+import { AdminMonitoringPage } from '../pages/admin/AdminMonitoringPage.jsx';
 
 export const AppRoutes = () => {
   return (
@@ -118,6 +120,8 @@ export const AppRoutes = () => {
         <Route path="reports" element={<UserReportsPage />} />
         <Route path="users" element={<UserManagementPage />} />
         <Route path="audit-logs" element={<AuditLogsPage />} />
+        <Route path="assistant" element={<AdminAssistantPage />} />
+        <Route path="monitoring" element={<AdminMonitoringPage />} />
       </Route>
     </Routes>
   );

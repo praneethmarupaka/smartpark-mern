@@ -1,6 +1,7 @@
 import React from 'react';
 import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+import { AdminAssistantProvider } from '../contexts/AdminAssistantContext.jsx';
 import {
   LayoutDashboard,
   Building2,
@@ -15,7 +16,9 @@ import {
   History,
   FileText,
   LogOut,
-  ArrowLeft
+  ArrowLeft,
+  Bot
+  ,Activity
 } from 'lucide-react';
 
 export const DashboardLayout = ({ role = 'owner' }) => {
@@ -39,7 +42,9 @@ export const DashboardLayout = ({ role = 'owner' }) => {
     { label: 'Coverage Metrics', to: '/admin/coverage', icon: BarChart3 },
     { label: 'User Reports', to: '/admin/reports', icon: AlertOctagon },
     { label: 'Users & Roles', to: '/admin/users', icon: Users },
-    { label: 'Audit Logs', to: '/admin/audit-logs', icon: History }
+    { label: 'Audit Logs', to: '/admin/audit-logs', icon: History },
+    { label: 'AI Assistant', to: '/admin/assistant', icon: Bot }
+    ,{ label: 'System Intelligence', to: '/admin/monitoring', icon: Activity }
   ];
 
   const navItems = role === 'admin' ? adminNavItems : ownerNavItems;
@@ -120,7 +125,7 @@ export const DashboardLayout = ({ role = 'owner' }) => {
 
       {/* Main Content Area */}
       <main className="flex-1 p-4 md:p-8 overflow-y-auto max-w-7xl">
-        <Outlet />
+        {role === 'admin' ? <AdminAssistantProvider><Outlet /></AdminAssistantProvider> : <Outlet />}
       </main>
     </div>
   );

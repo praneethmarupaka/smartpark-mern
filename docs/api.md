@@ -11,6 +11,31 @@ All JSON responses follow the standardized `ApiResponse` structure:
 }
 ```
 
+## 2. Administrator monitoring and intelligence
+
+All monitoring endpoints require an authenticated `ADMIN` account:
+
+- `GET /api/admin/monitoring` returns the latest measured snapshot, open deterministic
+  alerts, provider configuration status, capacity-advisor conclusion, and explicit
+  coverage limitations.
+- `GET /api/admin/monitoring/summary` returns a compact, admin-only summary for
+  assistant context. It includes the latest request count, p95 latency, HTTP 5xx
+  rate, database health, process memory/CPU measurements, timestamp, sustained-window
+  indicators, and evidence-based recommendations. Each metric has an `available` flag.
+- `GET /api/admin/monitoring/snapshots?limit=30` returns recent bounded monitoring windows.
+- `PATCH /api/admin/monitoring/alerts/:id` updates an alert to `ACKNOWLEDGED`,
+  `IN_PROGRESS`, `RESOLVED`, or `DISMISSED`.
+
+The monitoring worker records aggregate telemetry only. Missing host, deployment,
+external monitoring, or database slow-query integrations are returned as limitations and
+are not replaced with simulated values.
+
+Request windows contain completed application requests from the same interval. Monitoring
+endpoints are excluded to avoid dashboard polling distorting its own metrics. A client
+disconnect is recorded once as an aborted request, and zero-request windows expose
+unavailable latency percentiles rather than reporting zero. Active threshold alerts are
+reconciled against the latest window so cleared conditions are marked resolved.
+
 ---
 
 ## 1. Authentication (`/api/auth`)

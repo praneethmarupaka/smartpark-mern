@@ -74,7 +74,7 @@ smart-parking/
 │   ├── tests/                   # Backend API test suites (Auth, Parking, Booking, Admin)
 │   └── package.json
 ├── scripts/
-│   ├── create-admin.js          # Secure admin account bootstrap script
+│   ├── create-admin.js          # Compatibility wrapper for Clerk admin seeding
 │   └── seed-sample-data.js      # Seed realistic Hyderabad directory & sample records
 ├── sample-data/
 │   ├── parking-template.csv     # Standard import template
@@ -130,14 +130,19 @@ npm install
 ### Step 2: Environment Variables
 Create `server/.env` (or copy from `server/.env.example`):
 ```env
-PORT=5000
 NODE_ENV=development
+PORT=5000
 MONGODB_URI=mongodb://127.0.0.1:27017/smartpark_dev
-JWT_SECRET=your_super_secret_jwt_key_min_32_characters_123456
+JWT_SECRET=replace-with-a-random-secret-at-least-32-characters-long
 JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:5173
-ADMIN_BOOTSTRAP_EMAIL=admin@smartpark.hyderabad.gov
-ADMIN_BOOTSTRAP_PASSWORD=AdminSecurePass#2026
+AI_PROVIDER=gemini
+GEMINI_API_KEY=replace-with-your-gemini-api-key
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_API_URL=https://generativelanguage.googleapis.com/v1beta
+AI_PROVIDER_TIMEOUT_MS=10000
+AI_REQUEST_TIMEOUT_MS=30000
+# See server/.env.example for monitoring thresholds and bootstrap variables.
 ```
 
 Create `client/.env`:
@@ -150,8 +155,9 @@ VITE_API_BASE_URL=/api
 # Seed realistic Hyderabad directory, users and sample bookings
 node scripts/seed-sample-data.js
 
-# Bootstrap or verify initial administrator
-node scripts/create-admin.js
+# Bootstrap or reconcile the explicitly configured Clerk administrator
+cd server
+npm run seed:admin
 ```
 
 ### Step 4: Run Application in Development Mode
@@ -181,8 +187,9 @@ npm run test:server
 - **`tests/parking.test.js`**: Directory pagination, category filtering, verified-only filtering, 2dsphere nearby search with recommendations, rejection of invalid coordinates (400).
 - **`tests/booking.test.js`**: Rejection of past start times, invalid intervals (end $\le$ start), rejection when booking is unsupported, confirmed reservation creation with QR payload, slot release upon cancellation.
 - **`tests/admin.test.js`**: Rejection of non-admin access (403), platform statistics retrieval, mandatory rejection reasons, verification status approval and audit recording, coverage statistics.
+- **`tests/adminAssistant.test.js`** and **`tests/monitoring.test.js`**: Admin-owned assistant history, monitoring authorization, provider status, and monitoring validation.
 
-**Result: 19 / 19 tests passing.**
+The current suite contains 25 tests. Run the command above for the authoritative result.
 
 ---
 

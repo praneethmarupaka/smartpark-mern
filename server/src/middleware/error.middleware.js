@@ -6,6 +6,15 @@ export const errorHandler = (err, req, res, next) => {
   let message = err.message || 'Internal Server Error';
   let errors = null;
 
+  if (err.statusCode === 503) {
+    statusCode = 503;
+    message = 'AI service is temporarily unavailable. Please retry.';
+  }
+  if (err.statusCode === 429) {
+    statusCode = 429;
+    message = 'Gemini API quota or rate limit reached. Please retry later.';
+  }
+
   // Handle Mongoose Validation Error
   if (err.name === 'ValidationError') {
     statusCode = 400;
