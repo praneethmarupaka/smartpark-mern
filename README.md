@@ -1,216 +1,226 @@
-# SmartPark — Smart Parking Management System (Hyderabad)
+# SmartPark: Smart Parking Management System (Hyderabad)
 
-[![Node.js](https://img.shields.io/badge/Node.js-v24+-green.svg)](https://nodejs.org)
+[![Node.js](https://img.shields.io/badge/Node.js-18%2B-green.svg)](https://nodejs.org)
 [![Express](https://img.shields.io/badge/Express-4.21-lightgrey.svg)](https://expressjs.com)
 [![React](https://img.shields.io/badge/React-18.3-blue.svg)](https://react.dev)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas%20%7C%202dsphere-brightgreen.svg)](https://mongodb.com)
+[![MongoDB](https://img.shields.io/badge/MongoDB-2dsphere-brightgreen.svg)](https://mongodb.com)
+[![Socket.IO](https://img.shields.io/badge/Socket.IO-realtime-black.svg)](https://socket.io)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38bdf8.svg)](https://tailwindcss.com)
-[![Leaflet](https://img.shields.io/badge/Leaflet-1.9-green.svg)](https://leafletjs.com)
 
-**SmartPark** is a complete, production-ready full-stack MERN (MongoDB, Express.js, React, Node.js) web application designed for commuters, parking facility operators, and municipal administrators across the Greater Hyderabad metropolitan area.
+**SmartPark** is a full-stack MERN application that helps commuters in Hyderabad find nearby parking, check live availability, and reserve a slot, while giving facility owners and admins the tools to manage listings, check-ins, and data quality.
 
-Built as a high-caliber **B.Tech Portfolio Project**, SmartPark demonstrates real-world software engineering rigor:
-- Native **MongoDB 2dsphere geospatial queries** and transparent multi-factor recommendation scoring.
-- **Time-interval reservation concurrency validation** preventing overlapping double-bookings.
-- Cryptographically signed **QR Code check-in and check-out vouchers**.
-- A multi-tiered **verification pipeline** (`VERIFIED`, `PENDING`, `UNVERIFIED`, `REJECTED`, `NEEDS_CORRECTION`) with an immutable **Audit Trail**.
-- Honest **data coverage auditing** with CSV batch ingestion and duplicate detection.
+**Live demo:** <!-- TODO: add Vercel link --> · **API:** <!-- TODO: add Render link --> · **Demo video:** <!-- TODO: add 60-90s GIF or video -->
+
+![SmartPark discovery page](docs/screenshots/discovery.png)
+<!-- TODO: add 3-4 screenshots: discovery map, booking + QR pass, owner dashboard, admin verification queue -->
 
 ---
 
-## 1. Demo Personas & Credentials
+## Why this project
 
-The application includes seeded accounts with pre-populated Hyderabad facilities and sample reservations. You can log in using the credentials below, or click the **1-Click Demo Persona buttons** directly on the [Sign In page](/login):
+Drivers waste time circling for parking, and most listings are outdated or unverified. SmartPark tackles three engineering problems:
 
-| Persona | Role | Email | Password | Primary Permissions |
-|---|---|---|---|---|
-| **System Administrator** | `ADMIN` | `admin@smartpark.hyderabad.gov` | `AdminSecurePass#2026` | Verification queue, approve/reject listings, CSV import, user management, audit logs, coverage metrics |
-| **Facility Operator** | `OWNER` | `owner@hyderabadmetro.org` | `OwnerPass#2026` | Register facilities, update live slots, scan QR codes, check-in/out vehicles, real revenue analytics |
-| **Daily Commuter** | `USER` | `commuter@gmail.com` | `UserPass#2026` | Geospatial search, smart recommendations, book parking, generate QR pass, save favorites, report issues |
+1. **Correct bookings under concurrency:** overlapping reservations must never exceed a lot's capacity, even with simultaneous requests.
+2. **Live availability:** every connected user sees slot changes instantly, without refreshing.
+3. **Trustworthy data:** listings go through a verification pipeline with an immutable audit trail instead of being trusted blindly.
 
 ---
 
-## 2. Technology Stack
+## Features
 
-- **Frontend**: React (Vite), React Router v7, Tailwind CSS, Leaflet & React-Leaflet (OpenStreetMap tiles), Recharts, Lucide React icons, Axios.
-- **Backend**: Node.js, Express.js (ES6+ Modules), Mongoose, JWT (`jsonwebtoken`), bcryptjs, express-validator, Helmet, express-rate-limit, Morgan, QRCode.
-- **Database**: MongoDB with 2dsphere geospatial indexing, compound indexes and unique constraints.
-- **Testing**: Node.js native test runner (`node --test`), Supertest, assert.
+| Area | What it does |
+|---|---|
+| **Discovery** | MongoDB `2dsphere` `$near` search, filters, and a transparent 0-100 recommendation score with human-readable reasons |
+| **Booking** | Time-interval reservations with overlap checking against total capacity, cancellation, and slot release |
+| **Real-time** | Socket.IO rooms per parking lot push availability updates to all viewers on every booking, cancellation, or check-in |
+| **QR check-in** | Single-use QR passes (192-bit tokens), operator scan or reference validation, auto-expiry |
+| **Roles (RBAC)** | `USER`, `OWNER`, `ADMIN` with route guards on the client and middleware on the server |
+| **Owner tools** | Register facilities, update live slots, check vehicles in/out, revenue and occupancy analytics |
+| **Admin tools** | Verification queue, CSV import with duplicate detection, user management, audit logs, coverage metrics |
+| **Security** | JWT auth, bcrypt, Helmet, rate limiting, request validation, role-escalation protection |
 
 ---
 
-## 3. Project Structure
+## Architecture
+
+```mermaid
+flowchart LR
+  A[React + Vite client] -- REST / JWT --> B[Express API]
+  A -- Socket.IO --> C[Socket.IO server]
+  B --> D[(MongoDB Atlas<br/>2dsphere + compound indexes)]
+  C --> B
+  B --> E[BookingService<br/>overlap + capacity check]
+  B --> F[RecommendationService]
+  B --> G[AuditService]
+```
+
+**Booking flow**
+
+1. Client sends `POST /api/bookings` with lot, start, and end time.
+2. `BookingService` counts active bookings (`CONFIRMED`, `CHECKED_IN`) that overlap the requested window and rejects the request if capacity would be exceeded.
+3. On success, the booking is saved and a QR pass is generated.
+4. The server emits `availability:update` to the room `lot:<id>`, and every client viewing that lot updates instantly.
+
+---
+
+## Concurrency control
+
+Two reservations overlap when:
+
+```
+existing.startTime < requested.endTime  AND  existing.endTime > requested.startTime
+```
+
+Active overlapping bookings are counted against lot capacity, rather than relying on a single decrementing slot counter.
+
+**Race-condition handling:** <!-- TODO: describe what you implemented, e.g. MongoDB transaction around count + insert, or an atomic findOneAndUpdate guard -->
+
+**Proof:** <!-- TODO: add your result, e.g. "50 simultaneous requests for the last slot: 1 succeeded, 49 rejected, 0 overbookings" -->
+Run it yourself:
+
+```bash
+npm run test:concurrency   # TODO: add this script (see tests/concurrency.test.js)
+```
+
+---
+
+## Tech stack
+
+- **Frontend:** React (Vite), React Router, Tailwind CSS, Leaflet and React-Leaflet (OpenStreetMap), Recharts, Axios, Socket.IO client
+- **Backend:** Node.js, Express.js (ES modules), Mongoose, Socket.IO, JWT, bcryptjs, express-validator, Helmet, express-rate-limit, Morgan, QRCode
+- **Database:** MongoDB Atlas with `2dsphere`, compound, and unique indexes
+- **AI (optional):** Gemini-powered admin assistant, configurable via environment variables
+- **Testing:** Node.js native test runner, Supertest
+- **Deployment:** Vercel (client), Render (API), MongoDB Atlas (database)
+
+---
+
+## Recommendation scoring (0-100)
+
+| Factor | Max points |
+|---|---|
+| Distance (Haversine) | 35 |
+| Verification badge | 20 |
+| Price affordability | 20 |
+| Freshness of availability | 15 |
+| Reservation support | 10 |
+
+Each result shows its reasons, for example "Within 1 km" or "Verified location".
+
+---
+
+## Data integrity
+
+- Records are sourced from public Hyderabad authorities (Hyderabad Metro Rail, South Central Railway, GHMC, Hyderabad Traffic Police).
+- Imported or owner-submitted records default to `UNVERIFIED` or `PENDING` and become `VERIFIED` only after admin review.
+- Statuses: `VERIFIED`, `PENDING`, `UNVERIFIED`, `REJECTED`, `NEEDS_CORRECTION`.
+- Every admin decision (approve, reject with mandatory reason, suspend) is stored in an append-only `AuditLog`.
+
+---
+
+## Demo accounts
+
+Seeded for **local development and the demo only**. Never reuse these credentials in a real deployment.
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@smartpark.hyderabad.gov` | `AdminSecurePass#2026` |
+| Owner | `owner@hyderabadmetro.org` | `OwnerPass#2026` |
+| User | `commuter@gmail.com` | `UserPass#2026` |
+
+---
+
+## Project structure
 
 ```
 smart-parking/
-├── client/                      # React + Vite Frontend
+├── client/            # React + Vite frontend (pages, components, role-based routes)
+├── server/
 │   ├── src/
-│   │   ├── api/                 # Axios client modules (auth, parking, booking, owner, admin)
-│   │   ├── components/          # Common UI, Map, Parking cards, Filters, QR modal
-│   │   ├── contexts/            # AuthContext (JWT session management)
-│   │   ├── hooks/               # useAuth, useGeolocation, useDebounce
-│   │   ├── layouts/             # MainLayout, DashboardLayout (sidebar)
-│   │   ├── pages/
-│   │   │   ├── auth/            # LoginPage, RegisterPage
-│   │   │   ├── public/          # LandingPage, DiscoveryPage, ParkingDetailPage, HowItWorks
-│   │   │   ├── user/            # Profile, Favorites, MyBookings
-│   │   │   ├── owner/           # OwnerDashboard, MyParking, AddParking, EditParking, QrValidation, Analytics
-│   │   │   └── admin/           # AdminDashboard, VerificationQueue, DirectoryManagement, ImportParking, Coverage, Reports, Users, AuditLogs
-│   │   ├── routes/              # AppRoutes with role-based Route Guards
-│   │   └── styles/              # Tailwind CSS entry
-│   ├── package.json
-│   └── vite.config.js
-├── server/                      # Express REST API Backend
-│   ├── src/
-│   │   ├── config/              # Database connection and environment validation
-│   │   ├── controllers/         # Auth, Parking, Booking, Owner, Admin, Import, Favorite
-│   │   ├── middleware/          # JWT auth, RBAC, Rate limiter, Error handler, Validator
-│   │   ├── models/              # User, Parking, Booking, ParkingReport, AuditLog, DataImportJob, Favorite, Review
-│   │   ├── routes/              # Express API route modules
-│   │   ├── services/            # RecommendationService, BookingService, ImportService, AuditService
-│   │   ├── utils/               # Geospatial calculations, QR code generation, ApiResponse
-│   │   ├── app.js               # Express application configuration
-│   │   └── server.js            # Server startup and graceful shutdown
-│   ├── tests/                   # Backend API test suites (Auth, Parking, Booking, Admin)
-│   └── package.json
-├── scripts/
-│   ├── create-admin.js          # Compatibility wrapper for Clerk admin seeding
-│   └── seed-sample-data.js      # Seed realistic Hyderabad directory & sample records
-├── sample-data/
-│   ├── parking-template.csv     # Standard import template
-│   ├── hyderabad-parking-sample.csv # Sample verified/unverified records
-│   └── README.md
-├── docs/
-│   ├── architecture.md          # Architectural diagrams and design specifications
-│   ├── api.md                   # Full REST API documentation
-│   ├── data-import.md           # CSV/GeoJSON ingestion guide
-│   └── deployment.md            # MongoDB Atlas, Render and Vercel instructions
-└── package.json                 # Monorepo workspaces configuration
+│   │   ├── controllers/   # Auth, Parking, Booking, Owner, Admin, Import, Favorite
+│   │   ├── middleware/    # JWT auth, RBAC, rate limiter, validation, error handler
+│   │   ├── models/        # User, Parking, Booking, AuditLog, DataImportJob, ...
+│   │   ├── services/      # BookingService, RecommendationService, ImportService, AuditService
+│   │   ├── sockets/       # Socket.IO rooms and events
+│   │   └── utils/         # Geo helpers, QR generation, ApiResponse
+│   └── tests/             # Auth, Parking, Booking, Admin test suites
+├── scripts/           # seed-sample-data.js and admin bootstrap
+├── sample-data/       # CSV import templates
+└── docs/              # architecture, API, data import, deployment
 ```
 
 ---
 
-## 4. Key Architectural & Correctness Highlights
+## Getting started
 
-### 4.1 Native Geospatial Discovery & Transparent Recommendations
-- Uses MongoDB **2dsphere indexes** with `$near` geospatial operator.
-- Scoring formula (0 to 100) incorporates Haversine distance ($\le 35$ pts), verification badge ($20$ pts), pricing affordability ($20$ pts), freshness of availability ($15$ pts), and reservation support ($10$ pts).
-- Full transparency: Each recommendation displays clear explanation reasons (e.g. *"Within 1 km"*, *"Verified location"*, *"Lower listed price"*).
+**Prerequisites:** Node.js 18+ and MongoDB (local or Atlas).
 
-### 4.2 Booking Overlap Concurrency Control
-Time-interval reservations validate overlap against total capacity rather than relying only on a momentary slot counter:
-$$\text{Overlap Condition: } (\text{startTime} < \text{requestedEndTime}) \land (\text{endTime} > \text{requestedStartTime})$$
-Overlapping active bookings (`CONFIRMED` or `CHECKED_IN`) are counted; reservations exceeding capacity are rejected with HTTP 400.
-
-### 4.3 QR Gate Validation & Operator Lifecycle
-- Booking references follow readable format: `SP-YYYYMMDD-XXXX`.
-- QR tokens are cryptographically generated with 192-bit entropy (`crypto.randomBytes(24)`).
-- Operators validate passes via direct reference input or token scan.
-- Enforces single-use check-in, prevents duplicate check-in/out, and auto-expires bookings past the window.
-
-### 4.4 Data Directory Integrity & Provenance
-- Sourced from legitimate Hyderabad authorities (Hyderabad Metro Rail, South Central Railway, GHMC, Hyderabad Traffic Police).
-- Newly imported or owner-submitted records default to `UNVERIFIED` or `PENDING`. They are never marked `VERIFIED` without an explicit administrator review.
-- All admin decisions (approvals, rejections with mandatory reasons, status suspensions) are permanently recorded in the `AuditLog` collection.
-
----
-
-## 5. Local Setup & Execution Guide
-
-### Prerequisites
-- Node.js v18+ (tested on v24.18)
-- Local MongoDB running on `mongodb://127.0.0.1:27017` or MongoDB Atlas URI
-
-### Step 1: Install Dependencies
-From the repository root:
 ```bash
+# 1. Install
 npm install
+
+# 2. Configure
+cp server/.env.example server/.env      # then edit values
+echo "VITE_API_BASE_URL=/api" > client/.env
+
+# 3. Seed Hyderabad data and demo users
+node scripts/seed-sample-data.js
+
+# 4. Run (two terminals)
+npm run dev:server    # http://localhost:5000
+npm run dev:client    # http://localhost:5173
 ```
 
-### Step 2: Environment Variables
-Create `server/.env` (or copy from `server/.env.example`):
+Key environment variables (`server/.env`):
+
 ```env
 NODE_ENV=development
 PORT=5000
 MONGODB_URI=mongodb://127.0.0.1:27017/smartpark_dev
-JWT_SECRET=replace-with-a-random-secret-at-least-32-characters-long
+JWT_SECRET=<random string, 32+ characters>
 JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:5173
+# Optional AI assistant
 AI_PROVIDER=gemini
-GEMINI_API_KEY=replace-with-your-gemini-api-key
-GEMINI_MODEL=gemini-3.5-flash-lite
-GEMINI_API_URL=https://generativelanguage.googleapis.com/v1beta
-AI_PROVIDER_TIMEOUT_MS=10000
-AI_REQUEST_TIMEOUT_MS=30000
-# See server/.env.example for monitoring thresholds and bootstrap variables.
+GEMINI_API_KEY=<your key>
 ```
 
-Create `client/.env`:
-```env
-VITE_API_BASE_URL=/api
-```
-
-### Step 3: Seed Sample Hyderabad Directory & Create Admin
-```bash
-# Seed realistic Hyderabad directory, users and sample bookings
-node scripts/seed-sample-data.js
-
-# Bootstrap or reconcile the explicitly configured Clerk administrator
-cd server
-npm run seed:admin
-```
-
-### Step 4: Run Application in Development Mode
-In two separate terminals:
-```bash
-# Terminal 1: Backend Server (runs on http://localhost:5000)
-npm run dev:server
-
-# Terminal 2: React Frontend (runs on http://localhost:5173)
-npm run dev:client
-```
-Open **http://localhost:5173** in your browser.
+Never commit `.env` files or API keys.
 
 ---
 
-## 6. Automated Testing
-
-SmartPark includes automated test suites covering authentication, geospatial discovery, booking lifecycle, and admin verification:
+## Testing
 
 ```bash
-# Run all backend test suites
 npm run test:server
 ```
 
-### Test Suite Summary:
-- **`tests/auth.test.js`**: Valid login, invalid password rejection (401), role escalation prevention (rejects attempt to self-assign ADMIN), unauthenticated route protection (401), health check.
-- **`tests/parking.test.js`**: Directory pagination, category filtering, verified-only filtering, 2dsphere nearby search with recommendations, rejection of invalid coordinates (400).
-- **`tests/booking.test.js`**: Rejection of past start times, invalid intervals (end $\le$ start), rejection when booking is unsupported, confirmed reservation creation with QR payload, slot release upon cancellation.
-- **`tests/admin.test.js`**: Rejection of non-admin access (403), platform statistics retrieval, mandatory rejection reasons, verification status approval and audit recording, coverage statistics.
-- **`tests/adminAssistant.test.js`** and **`tests/monitoring.test.js`**: Admin-owned assistant history, monitoring authorization, provider status, and monitoring validation.
-
-The current suite contains 25 tests. Run the command above for the authoritative result.
+Covers authentication and role-escalation prevention, geospatial search and validation, booking lifecycle (past times, invalid intervals, cancellation and slot release), and admin verification with audit recording.
 
 ---
 
-## 7. Production Build
+## API overview
 
-To build the client SPA for deployment on Vercel:
-```bash
-npm run build:client
-```
-Generates production-optimized assets in `client/dist`.
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/auth/register`, `/api/auth/login` | Public |
+| GET | `/api/parking/nearby?lat&lng&radius` | Public |
+| POST | `/api/bookings` | User |
+| PATCH | `/api/bookings/:id/cancel` | User |
+| POST | `/api/owner/checkin` | Owner |
+| PATCH | `/api/admin/parking/:id/verify` | Admin |
 
----
-
-## 8. Documentation
-
-- [System Architecture & Design Specification](docs/architecture.md)
-- [REST API Reference](docs/api.md)
-- [Data Sourcing & Import Guide](docs/data-import.md)
-- [Deployment Guide (Atlas, Render, Vercel)](docs/deployment.md)
+Full reference: [docs/api.md](docs/api.md)
 
 ---
 
-## License
-MIT License. Built for B.Tech Portfolio Demonstration.
+## Roadmap
+
+- [ ] Payment integration (Razorpay test mode)
+- [ ] Temporary booking holds that expire after 5 minutes
+- [ ] Dynamic pricing at peak hours
+- [ ] Notifications (email or push) before a booking ends
+- [ ] Load testing report (k6 or Artillery)
+
+---
+
