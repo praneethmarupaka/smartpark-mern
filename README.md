@@ -9,7 +9,6 @@
 
 **SmartPark** is a full-stack MERN application that helps commuters in Hyderabad find nearby parking, check live availability, and reserve a slot, while giving facility owners and admins the tools to manage listings, check-ins, and data quality.
 
-**Live demo:** <!-- TODO: add Vercel link --> · **API:** <!-- TODO: add Render link --> · **Demo video:** <!-- TODO: add 60-90s GIF or video -->
 
 ![SmartPark discovery page](docs/screenshots/discovery.png)
 <!-- TODO: add 3-4 screenshots: discovery map, booking + QR pass, owner dashboard, admin verification queue -->
